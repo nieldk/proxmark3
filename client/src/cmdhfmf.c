@@ -5087,7 +5087,13 @@ static int CmdHF14AMfChk(const char *Cmd) {
     }
 
     uint8_t trgKeyType = MF_KEY_A;
-    uint16_t max_keys = keycnt > KEYS_IN_BLOCK ? KEYS_IN_BLOCK : keycnt;
+
+    // keys per CHKKEYS frame, bounded by this device's frame size
+    uint32_t kib = (g_conn.max_cmd_data_size - 5) / MIFARE_KEY_SIZE;
+    if (kib > KEYS_IN_BLOCK) {
+        kib = KEYS_IN_BLOCK;
+    }
+    uint16_t max_keys = keycnt > kib ? kib : keycnt;
 
     PrintAndLogEx(INFO, "Start check for keys...");
     PrintAndLogEx(INFO, "." NOLF);
@@ -12788,6 +12794,11 @@ static int CmdHF14AMfInfo(const char *Cmd) {
             // Note: it also has ATS =
             // 10 78 80 B0 02 20 90 00 00 00 00 00 + UID + CRC
             PrintAndLogEx(SUCCESS, "Fudan FM1216-137");
+        } else if (fKeyType == MF_KEY_BD && memcmp(fkey, k08, sizeof(fkey)) == 0
+                   && card.sak == 0x28 && memcmp(blockdata + 5, "\x28\x04\x00\x90\x02\x78\x01\x00\x00\x00\x00", 11) == 0) {
+            // Note: it also has ATS =
+            // 10 78 80 B0 02 20 90 00 00 00 00 00 + UID + CRC
+            PrintAndLogEx(SUCCESS, "Fudan FM1216(?)");
         } else if (fKeyType == MF_KEY_BD && memcmp(fkey, k08, sizeof(fkey)) == 0
                    && card.sak == 0x88 && memcmp(blockdata + 5, "\x88\x04\x00\x43", 4) == 0) {
             PrintAndLogEx(SUCCESS, "Infineon SLE66R35");

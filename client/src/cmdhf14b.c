@@ -31,12 +31,14 @@
 #include "cliparser.h"
 #include "crc16.h"
 #include "cmdhf14a.h"
+#include "cmdhfst.h"            // get_st_chip_model
 #include "protocols.h"          // definitions of ISO14B/7816 protocol
 #include "iso7816/apduinfo.h"   // GetAPDUCodeDescription
 #include "nfc/ndef.h"           // NDEFRecordsDecodeAndPrint
 #include "aidsearch.h"
 #include "fileutils.h"          // saveFile
 #include "iclass_cmd.h"         // picopass defines
+#include "cmdhficlass.h"        // print_iclass_info
 #include "cmdhf.h"              // handle HF plot
 #include "atrs.h"               // atqbToEmulatedAtr
 #include "pla.h"                // ECP parsing
@@ -508,28 +510,6 @@ static int print_atqb_resp(uint8_t *data, uint8_t cid) {
     }
     PrintAndLogEx(NORMAL, "");
     return PM3_SUCCESS;
-}
-
-// get SRx chip model (from UID) // from ST Microelectronics
-static const char *get_st_chip_model(uint8_t id) {
-    switch (id) {
-        case 0x0:
-            return "SRIX4K (Special)";
-        case 0x2:
-            return "SR176";
-        case 0x3:
-            return "SRIX4K";
-        case 0x4:
-            return "SRIX512";
-        case 0x6:
-            return "SRI512";
-        case 0x7:
-            return "SRI4K";
-        case 0xC:
-            return "SRT512";
-        default :
-            return "";
-    }
 }
 
 /*
@@ -1144,9 +1124,20 @@ static int CmdHF14BSim(const char *Cmd) {
     }
 
     PrintAndLogEx(INFO, "Simulate with PUPI : " _GREEN_("%s"), sprint_hex_inrow(pupi, sizeof(pupi)));
-    PrintAndLogEx(INFO, "Press " _GREEN_("pm3 button") " to abort simulation");
+    PrintAndLogEx(INFO, "Press " _GREEN_("pm3 button") " or " _GREEN_("<Enter>") " to abort simulation");
     clearCommandBuffer();
     SendCommandNG(CMD_HF_ISO14443B_SIMULATE, pupi, sizeof(pupi));
+
+    // stay until the device ends the simulation, any other command would end it
+    PacketResponseNG resp;
+    res = WaitForSimulation(CMD_HF_ISO14443B_SIMULATE, &resp);
+    if (res != PM3_SUCCESS && res != PM3_EOPABORTED) {
+        PrintAndLogEx(FAILED, "Simulation failed ( %d )", res);
+        return res;
+    }
+
+    PrintAndLogEx(INFO, "Done!");
+    PrintAndLogEx(HINT, "Hint: Try `" _YELLOW_("hf 14b list") "` to view captured tracelog");
     return PM3_SUCCESS;
 }
 
@@ -1474,6 +1465,36 @@ static bool HF14B_ST_Info(bool verbose, bool do_aid_search) {
     if (do_aid_search) {
         hf14b_aid_search(verbose);
     }
+    return true;
+}
+
+// dual tech Picopass, same header as hf iclass info
+static bool HF14B_picopass_info(bool verbose) {
+
+    iso14b_raw_cmd_t packet = {
+        .flags = (ISO14B_CONNECT | ISO14B_SELECT_PICOPASS | ISO14B_DISCONNECT),
+        .timeout = 0,
+        .rawlen = 0,
+    };
+
+    clearCommandBuffer();
+    PacketResponseNG resp;
+    SendCommandNG(CMD_HF_ISO14443B_COMMAND, (uint8_t *)&packet, sizeof(iso14b_raw_cmd_t));
+    if (WaitForResponseTimeout(CMD_HF_ISO14443B_COMMAND, &resp, TIMEOUT) == false) {
+        if (verbose) {
+            PrintAndLogEx(WARNING, "timeout while waiting for reply");
+        }
+        return false;
+    }
+
+    if (resp.status != PM3_SUCCESS) {
+        return false;
+    }
+
+    picopass_hdr_t hdr;
+    memcpy(&hdr, resp.data.asBytes, sizeof(picopass_hdr_t));
+    print_iclass_info(&hdr, FLAG_ICLASS_CSN | FLAG_ICLASS_CONF | FLAG_ICLASS_CC | FLAG_ICLASS_AIA);
+    PrintAndLogEx(NORMAL, "");
     return true;
 }
 
@@ -3683,6 +3704,10 @@ int infoHF14B(bool verbose, bool do_aid_search) {
 
     // try ST 14b
     if (HF14B_ST_Info(verbose, do_aid_search))
+        return PM3_SUCCESS;
+
+    // try Picopass 14b
+    if (HF14B_picopass_info(verbose))
         return PM3_SUCCESS;
 
     // try ASK CT 14b

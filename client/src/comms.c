@@ -1204,6 +1204,36 @@ bool WaitForResponse(uint32_t cmd, PacketResponseNG *response) {
     return WaitForResponseTimeoutW(cmd, response, -1, true);
 }
 
+// As WaitForResponseTimeout(), but the timeout does not restart at every packet,
+// so a loop waiting for Enter returns while the device keeps printing
+bool WaitForResponseTimeoutNoExtend(uint32_t cmd, PacketResponseNG *response, size_t ms_timeout) {
+    PacketResponseNG resp;
+    if (response == NULL) {
+        response = &resp;
+    }
+
+    ms_timeout += communication_delay();
+    const uint64_t start = msclock();
+
+    while (IsCommunicationThreadDead() == false) {
+        while (getReply(response)) {
+            if (cmd == CMD_UNKNOWN || response->cmd == cmd) {
+                return true;
+            }
+            if (response->cmd == CMD_WTX && response->length == sizeof(uint16_t)) {
+                uint16_t wtx = response->data.asDwords[0] & 0xFFFF;
+                PrintAndLogEx(DEBUG, "Got Waiting Time eXtension request %i ms", wtx);
+                ms_timeout += wtx;
+            }
+        }
+        if (msclock() - start > ms_timeout) {
+            break;
+        }
+        xyield(); // just to avoid CPU busy loop
+    }
+    return false;
+}
+
 // The device allocates the emulator memory on first use, and the trace of an
 // earlier command can leave no room for it
 void PrintEmulatorAllocError(int status) {
@@ -1223,6 +1253,40 @@ int WaitForEmulatorWrite(uint32_t cmd) {
     }
     PrintEmulatorAllocError(resp.status);
     return resp.status;
+}
+
+// Stops a simulation the device still runs. The device ends it with a last
+// reply, which the next command waiting for that reply would take for its own
+int StopSimulation(uint32_t cmd, PacketResponseNG *response) {
+    SendCommandNG(CMD_BREAK_LOOP, NULL, 0);
+    PrintAndLogEx(INFO, "Waiting for the device to stop the simulation...");
+    if (WaitForResponseTimeoutW(cmd, response, 3000, false) == false) {
+        PrintAndLogEx(WARNING, "No simulation stop response");
+        return PM3_ETIMEOUT;
+    }
+    return PM3_SUCCESS;
+}
+
+// Stays until the device ends a simulation, <Enter> stops it.
+// Returns the status of the device's end reply
+int WaitForSimulation(uint32_t cmd, PacketResponseNG *response) {
+    for (;;) {
+        if (WaitForResponseTimeoutNoExtend(cmd, response, 100)) {
+            return response->status;
+        }
+
+        if (IsCommunicationThreadDead()) {
+            return PM3_EIO;
+        }
+
+        if (kbd_enter_pressed()) {
+            int res = StopSimulation(cmd, response);
+            if (res != PM3_SUCCESS) {
+                return res;
+            }
+            return response->status;
+        }
+    }
 }
 
 /**
