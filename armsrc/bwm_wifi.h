@@ -116,6 +116,7 @@ int bwm_esp_full_speed_hold(bool hold, uint32_t timeout_ms);
 #define BWM_HOSTVAL_AUTOOFF_ENABLED 0
 #define BWM_HOSTVAL_AUTOOFF_IDLE_S  1
 #define BWM_HOSTVAL_AUTOOFF_UNPLUG  2
+#define BWM_HOSTVAL_NOBATT_BLE_OFF  3   // 1 = stop BLE at boot while no cell is detected
 int bwm_esp_host_value_set(uint8_t id, uint32_t value, uint32_t timeout_ms);
 // PM3_SUCCESS with the value, PM3_ENODATA if never stored, else the link error.
 int bwm_esp_host_value_get(uint8_t id, uint32_t *value, uint32_t timeout_ms);

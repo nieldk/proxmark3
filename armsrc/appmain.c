@@ -4980,6 +4980,36 @@ static void PacketReceived(PacketCommandNG *packet) {
 #endif
             break;
         }
+        case CMD_PM5_BWM_NOBATT: {
+#if defined(WITH_BWM_FORWARD) && defined(WITH_BWM_STATUS)
+            // Payload / reply layout: pm3_cmd.h. Stored on the ESP, applied at boot.
+            if (packet->length < 1) {
+                reply_ng(CMD_PM5_BWM_NOBATT, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            uint8_t action = packet->data.asBytes[0];
+            int res = PM3_SUCCESS;
+            uint32_t v = 0;
+            if (action == BWM_NOBATT_ACTION_SET && packet->length >= 2) {
+                v = (packet->data.asBytes[1] != 0) ? 1 : 0;
+                res = bwm_esp_host_value_set(BWM_HOSTVAL_NOBATT_BLE_OFF, v, 1000);
+            } else if (action == BWM_NOBATT_ACTION_GET) {
+                res = bwm_esp_host_value_get(BWM_HOSTVAL_NOBATT_BLE_OFF, &v, 1000);
+                if (res == PM3_ENODATA) {
+                    res = PM3_SUCCESS;   // never set: off
+                }
+            } else {
+                reply_ng(CMD_PM5_BWM_NOBATT, PM3_EINVARG, NULL, 0);
+                break;
+            }
+            int det = bwm_battery_detect();
+            uint8_t out[2] = { (uint8_t)v, (det < 0) ? 0xFF : (uint8_t)det };
+            reply_ng(CMD_PM5_BWM_NOBATT, res, out, (res == PM3_SUCCESS) ? sizeof(out) : 0);
+#else
+            reply_ng(CMD_PM5_BWM_NOBATT, PM3_ENOTIMPL, NULL, 0);
+#endif
+            break;
+        }
         case CMD_PM5_BWM_BLE: {
 #ifdef WITH_BWM_FORWARD
             // BLE settings on the module: one action, then a full status snapshot back.
@@ -5199,6 +5229,23 @@ static void PacketReceived(PacketCommandNG *packet) {
     }
 }
 
+#if defined(WITH_BWM_FORWARD) && defined(WITH_BWM_STATUS)
+// With the setting on and no cell detected, stop BLE for this boot only. Nothing is
+// persisted on the ESP, so a boot with a cell fitted brings BLE back.
+static void pm5_nobatt_apply(void) {
+    uint32_t v = 0;
+    if ((bwm_esp_host_value_get(BWM_HOSTVAL_NOBATT_BLE_OFF, &v, 300) != PM3_SUCCESS) || (v == 0)) {
+        return;
+    }
+    if (bwm_battery_detect() != 0) {
+        return;
+    }
+    if (bwm_cmd(BWM_CMD_STOP_BLE_SPP, NULL, 0, NULL, NULL, 2000) == PM3_SUCCESS) {
+        Dbprintf("[BWM] no cell detected, BLE stopped");
+    }
+}
+#endif
+
 void __attribute__((noreturn)) AppMain(void) {
 
     SpinDelay(100);
@@ -5291,6 +5338,10 @@ void __attribute__((noreturn)) AppMain(void) {
 
 #ifdef WITH_BWM_CHARGERKICK
     bwm_charger_kick();
+#endif
+
+#if defined(WITH_BWM_FORWARD) && defined(WITH_BWM_STATUS)
+    pm5_nobatt_apply();
 #endif
 
 #ifdef PM5

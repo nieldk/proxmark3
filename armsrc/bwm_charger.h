@@ -52,6 +52,9 @@ void bwm_detect_and_init(void);
 // detected by bwm_detect_and_init().
 void bwm_print_battery_status(void);
 
+// Cell presence from the gauge's BAT_DET flag: 1 present, 0 absent, -1 unknown.
+int bwm_battery_detect(void);
+
 // Fills in bwm_battery_info_t (pm3_cmd.h) for CMD_PM5_BWM_GET_BATTERY - same
 // underlying reads as bwm_print_battery_status(), so the two can't drift on
 // the numbers they share. Returns false (all fields zeroed) if no BWM was

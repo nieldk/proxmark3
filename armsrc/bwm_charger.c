@@ -122,6 +122,17 @@ static bool bwm_gauge_read16(uint8_t cmd, uint16_t *out) {
 }
 
 static bool bq_read_control(uint16_t sub, uint16_t *val);   // fwd decl
+static bool bq_flags(uint16_t *f);   // fwd decl
+
+// Gauge Flags() BAT_DET (bit 3), set while BIN sees the pack NTC to ground.
+// 1 cell present, 0 absent, -1 gauge not answering.
+int bwm_battery_detect(void) {
+    uint16_t f = 0;
+    if ((g_bwm_present == false) || (bq_flags(&f) == false)) {
+        return -1;
+    }
+    return (f & 0x0008) ? 1 : 0;
+}
 static bool bq_read_design_cap(uint16_t *cap);   // fwd decl (defined with the provisioning code below)
 static bool bq_read_terminate(uint16_t *mv);   // fwd decl
 
@@ -264,6 +275,11 @@ void bwm_print_battery_status(void) {
             p += sprintf(p, ", " _YELLOW_("thermal limit"));
         }
         Dbprintf("  Charge.............. %s", charge);
+
+        int det = bwm_battery_detect();
+        Dbprintf("  Cell................ %s (gauge BAT_DET %d, charger NTC %s)",
+                 (det == 1) ? _GREEN_("detected") : ((det == 0) ? _YELLOW_("not detected") : "unknown"), det,
+                 (fault & 0x02) ? "hot" : ((fault & 0x01) ? "cold" : "ok"));
 
         // Battery health: FullChargeCapacity (0x0E) vs the gauge's programmed Design
         // Capacity. FCC is the gauge's learned present full capacity; health = FCC/design.

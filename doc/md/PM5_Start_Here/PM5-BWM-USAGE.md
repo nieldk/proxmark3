@@ -52,6 +52,7 @@ These run over any active connection — USB, BLE, or WiFi.
 ```
 [#] Battery
 [#]   Charge.............. 83 %  4.07 V  34.7 C  charge done
+[#]   Cell................ detected (gauge BAT_DET 1, charger NTC ok)
 [#]   Capacity............ 392 / 473 mAh, health 94 %
 [#] BWM
 [#]   Firmware............ V10 on ESP32-C2, link 1.5 Mbps, BLE off
@@ -128,6 +129,19 @@ voltage actually applied (e.g. `4100` → `4.095 V`; `4110` would be the next st
 > because the boot config disables the charger watchdog the value then holds until
 > the next power cycle (which re-applies it), so you don't need to re-run it per
 > charge.
+
+### `pm5 bwm nobatt` — BLE off while no cell is fitted
+
+The **Cell** line of `hw status` comes from the gauge's `BAT_DET` flag. With `nobatt`
+on, the PM5 stops the BWM's BLE at boot while no cell is detected. Nothing is persisted
+on the BWM radio side, so a boot with a cell fitted starts BLE again. Stored on the
+BWM, takes effect at the next boot, default `off`.
+
+```
+pm5 bwm nobatt          # show the setting and the cell state
+pm5 bwm nobatt --on
+pm5 bwm nobatt --off
+```
 
 ### Auto power-off: `pm5 bwm unplug` and `pm5 bwm idle`
 

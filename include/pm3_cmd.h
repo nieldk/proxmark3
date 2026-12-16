@@ -1534,6 +1534,11 @@ typedef struct {
 #define CMD_PM5_POWERSAVE    0x0180  // payload: [state:u8] to set, empty to get; resp: u8 state
 // PM5, BWM power-save switch on the ESP (DFS, light sleep, low-duty advertising;
 // persisted on the BWM). Used by `pm5 bwm powersave`.
+// PM5, BLE off while no cell is fitted. payload: [action:u8][value:u8 if SET];
+// resp: [setting:u8][cell:u8, 1 detected, 0 not detected, 0xFF unknown]
+#define CMD_PM5_BWM_NOBATT 0x018D
+#define BWM_NOBATT_ACTION_GET 0x00
+#define BWM_NOBATT_ACTION_SET 0x01
 #define CMD_PM5_BWM_POWERSAVE 0x0181  // payload: [action:u8][state:u8 if SET]; resp: u8 applied state
 #define BWM_POWERSAVE_ACTION_GET 0x00
 #define BWM_POWERSAVE_ACTION_SET 0x01

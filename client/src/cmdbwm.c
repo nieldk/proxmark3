@@ -968,6 +968,47 @@ static int CmdBwmPowerSave(const char *Cmd) {
     return PM3_SUCCESS;
 }
 
+static int CmdBwmNobatt(const char *Cmd) {
+    CLIParserContext *ctx;
+    CLIParserInit(&ctx, "pm5 bwm nobatt",
+                  "Show or set: stop BLE at boot while the BWM has no cell fitted.\n"
+                  "Cell presence is the fuel gauge BAT_DET flag. BLE is stopped for that boot only,\n"
+                  "a boot with a cell fitted starts it again. The setting is stored on the BWM and\n"
+                  "takes effect at the next boot. Default " _YELLOW_("off") ". PM5 only.",
+                  "pm5 bwm nobatt          --> show the setting and cell state\n"
+                  "pm5 bwm nobatt --on     --> BLE off at boot without a cell\n"
+                  "pm5 bwm nobatt --off    --> BLE always on");
+    void *argtable[] = {
+        arg_param_begin,
+        arg_lit0(NULL, "on", "BLE off at boot while no cell is detected"),
+        arg_lit0(NULL, "off", "BLE always started"),
+        arg_param_end
+    };
+    CLIExecWithReturn(ctx, Cmd, argtable, true);
+    bool on = arg_get_lit(ctx, 1);
+    bool off = arg_get_lit(ctx, 2);
+    CLIParserFree(ctx);
+
+    if (on && off) {
+        PrintAndLogEx(WARNING, "specify " _YELLOW_("--on") " or " _YELLOW_("--off") ", not both");
+        return PM3_EINVARG;
+    }
+    bool show = (on == false) && (off == false);
+
+    PacketResponseNG resp;
+    int res = bwm_setting_txn(CMD_PM5_BWM_NOBATT, show ? BWM_NOBATT_ACTION_GET : BWM_NOBATT_ACTION_SET,
+                              on ? 1 : 0, !show, &resp, "no-battery");
+    if (res != PM3_SUCCESS) {
+        return res;
+    }
+    bool state = (resp.data.asBytes[0] != 0);
+    uint8_t cell = (resp.length >= 2) ? resp.data.asBytes[1] : 0xFF;
+    PrintAndLogEx(SUCCESS, "BLE off w/o cell.... %s", state ? _GREEN_("on") : _YELLOW_("off"));
+    PrintAndLogEx(SUCCESS, "Cell................ %s",
+                  (cell == 1) ? _GREEN_("detected") : ((cell == 0) ? _YELLOW_("not detected") : "unknown"));
+    return PM3_SUCCESS;
+}
+
 static const char *bwm_wifi_ps_name(uint8_t mode) {
     switch (mode) {
         case BWM_WIFI_PS_NONE:
@@ -1570,6 +1611,7 @@ static command_t BwmCommandTable[] = {
     {"charge",   CmdBwmCharge,  IfBwm, "Enable/disable battery charging (one-shot)"},
     {"idle",     CmdBwmIdle,    IfBwm, "Show/set power-off after idle on battery"},
     {"name",     CmdBwmName,    IfBwm, "Get/set the BWM BLE advertising name"},
+    {"nobatt",   CmdBwmNobatt,  IfBwm, "Show/set: BLE off at boot while no cell is fitted"},
     {"powersave", CmdBwmPowerSave, IfBwm, "Show/set the BWM power-save switch (DFS, light sleep, slow adv)"},
     {"setcap",   CmdBwmSetCap,  IfBwm, "Set fuel-gauge design capacity (run once after battery change)"},
     {"unplug",   CmdBwmUnplug,  IfBwm, "Show/set power-off when the USB cable is pulled"},

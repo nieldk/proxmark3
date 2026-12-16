@@ -15,6 +15,8 @@ This project uses the changelog in accordance with [keepchangelog](http://keepac
 - Added MOBIB (Brussels) transit parser to `hf calypso info` (@iceman1001)
 - Changed `hf calypso info` - reads up to 8 contracts from 2020 and the holder file 3F1C (@iceman1001)
 - Changed Rav-Kav parser - prints holder birth date and id number (@iceman1001)
+- Added `hw status` cell line for the PM5 BWM - gauge BAT_DET flag and charger NTC state (@nieldk)
+- Added `pm5 bwm nobatt` - stops BWM BLE at boot while no cell is fitted (@nieldk)
 - Changed `lf pyramid` - now identifies Anytime Fitness fobs (@bettse)
 - Fixed `lf pyramid reader` / `lf search` missing Pyramid tags that use the top data bits, preamble is 16 bits (@bettse)
 - Added ASK CTS printed serial to `hf 14b info`, `hf 14b dump` and `hf 14b view` (@iceman1001)

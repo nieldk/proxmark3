@@ -17063,6 +17063,22 @@
             ],
             "usage": "pm5 bwm name [-h] [--set <name>]"
         },
+        "pm5 bwm nobatt": {
+            "command": "pm5 bwm nobatt",
+            "description": "Show or set: stop BLE at boot while the BWM has no cell fitted. Cell presence is the fuel gauge BAT_DET flag. BLE is stopped for that boot only, a boot with a cell fitted starts it again. The setting is stored on the BWM and takes effect at the next boot. Default off. PM5 only.",
+            "notes": [
+                "pm5 bwm nobatt -> show the setting and cell state",
+                "pm5 bwm nobatt --on -> BLE off at boot without a cell",
+                "pm5 bwm nobatt --off -> BLE always on"
+            ],
+            "offline": false,
+            "options": [
+                "-h, --help This help",
+                "--on BLE off at boot while no cell is detected",
+                "--off BLE always started"
+            ],
+            "usage": "pm5 bwm nobatt [-h] [--on] [--off]"
+        },
         "pm5 bwm powersave": {
             "command": "pm5 bwm powersave",
             "description": "Show or set the BWM (ESP32) power-save switch, stored on the BWM in NVS. Default is on: the ESP scales its clock down, light-sleeps between link traffic, and after 30 s of fast advertising (boot, disconnect) advertises once a second. off pins it at full clock, no sleep, fast advertising throughout. Applies at once and survives reboots. PM5 only.",
@@ -18353,8 +18369,8 @@
         }
     },
     "metadata": {
-        "commands_extracted": 1025,
+        "commands_extracted": 1026,
         "extracted_by": "PM3Help2JSON v1.00",
-        "extracted_on": "2026-12-15T09:29:21+00:00"
+        "extracted_on": "2026-12-16T10:25:29+00:00"
     }
 }

@@ -1965,6 +1965,7 @@ Check column "offline" for their availability.
 |`pm5 bwm charge         `|N       |`Enable/disable battery charging (one-shot)`
 |`pm5 bwm idle           `|N       |`Show/set power-off after idle on battery`
 |`pm5 bwm name           `|N       |`Get/set the BWM BLE advertising name`
+|`pm5 bwm nobatt         `|N       |`Show/set: BLE off at boot while no cell is fitted`
 |`pm5 bwm powersave      `|N       |`Show/set the BWM power-save switch (DFS, light sleep, slow adv)`
 |`pm5 bwm setcap         `|N       |`Set fuel-gauge design capacity (run once after battery change)`
 |`pm5 bwm unplug         `|N       |`Show/set power-off when the USB cable is pulled`
