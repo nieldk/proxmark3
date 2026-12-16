@@ -128,7 +128,13 @@ static bool bq_flags(uint16_t *f);   // fwd decl
 // 1 cell present, 0 absent, -1 gauge not answering.
 int bwm_battery_detect(void) {
     uint16_t f = 0;
-    if ((g_bwm_present == false) || (bq_flags(&f) == false)) {
+    if (g_bwm_present == false) {
+        return -1;
+    }
+    StartTicks();
+    I2C_init(true);
+    WaitMS(2);
+    if (bq_flags(&f) == false) {
         return -1;
     }
     return (f & 0x0008) ? 1 : 0;

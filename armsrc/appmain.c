@@ -5341,7 +5341,8 @@ void __attribute__((noreturn)) AppMain(void) {
 #endif
 
 #if defined(WITH_BWM_FORWARD) && defined(WITH_BWM_STATUS)
-    pm5_nobatt_apply();
+    uint32_t nobatt_boot_tick = GetTickCount();
+    bool nobatt_done = false;
 #endif
 
 #ifdef PM5
@@ -5360,6 +5361,13 @@ void __attribute__((noreturn)) AppMain(void) {
 #endif
 #ifdef WITH_PM5_AUTOOFF
         bwm_autooff_check();
+#endif
+#if defined(WITH_BWM_FORWARD) && defined(WITH_BWM_STATUS)
+        // Once, after USB has had time to enumerate
+        if ((nobatt_done == false) && (GetTickCountDelta(nobatt_boot_tick) > 5000)) {
+            nobatt_done = true;
+            pm5_nobatt_apply();
+        }
 #endif
 #ifdef WITH_BWM_LOWBATT_BEEP
         bwm_lowbatt_check();
